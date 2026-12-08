@@ -1,0 +1,21 @@
+{
+  "name": "tsm-cn-server",
+  "version": "2.0.0",
+  "description": "TSM CN 拍卖行数据聚合服务",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node --env-file-if-exists=.env --no-warnings src/server.js",
+    "test": "node --no-warnings test/appdata.test.js && node --no-warnings test/market.test.js && node --no-warnings test/db.test.js && node --no-warnings test/aggregate.test.js && node --no-warnings test/app.test.js"
+  },
+  "keywords": [
+    "tsm",
+    "auction",
+    "world-of-warcraft",
+    "china"
+  ],
+  "author": "TSM CN Team",
+  "license": "GPL-2.0",
+  "engines": {
+    "node": ">=22.13"
+  }
+}
