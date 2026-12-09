@@ -771,6 +771,12 @@ node src/server.js &
 
 ---
 
+## 📄 AppData.lua 格式说明
+
+生成的 `AppData.lua` 如何被 TSM 读取、字段含义、以及「商品/非商品不能重复写」等踩坑记录，
+见 [APPDATA_FORMAT.md](APPDATA_FORMAT.md)（含 TSM 源码行号与自查清单）。
+
+---
 ## 🔄 程序更新清单（客户端自动更新用）
 
 | 接口 | 说明 |
