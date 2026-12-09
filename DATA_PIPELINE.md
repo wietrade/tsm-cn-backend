@@ -65,13 +65,13 @@
 | 项 | 值 |
 |---|---|
 | 触发 | `hooksecurefunc(C_AuctionHouse, 'ReplicateItems')` + 事件 `REPLICATE_ITEM_LIST_UPDATE`，或 `/cnscan scan` |
-| 读取 | `C_AuctionHouse.GetReplicateItemInfo(i)` → 数量(3)、一口价(10，整堆总价)、物品 ID(17) |
-| 单价 | `math.floor(一口价 / 数量)`（[L147](https://github.com/wietrade/tsm-cn-addon/blob/main/TSM_CNScan/TSM_CNScan.lua#L147)） |
-| 归并 | 同物品同单价累加数量（`AddAuction`） |
-| 宠物 | 宠物笼子(82800)按 `battlepet:<species>` 分键 |
+| 读取 | `C_AuctionHouse.GetReplicateItemInfo(i)` → 数量(3)、一口价(10，整堆总价)、物品 ID(17)；再用 `GetReplicateItemLink(i)` 生成物品键 |
+| 物品键 | **与官方 TSM 全量扫描完全一致**：本地实现 TSM 的 `ToItemString → FixItemString → FilterBonusIdsAndModifiers`（含 bonusId 过滤，过滤时调用 LibStub("LibBonusId")）；例如 `i:7470::1:12720`，宠物为 `p:<species>:<level>:<quality>`。link 解析失败时才退回 `i:<itemID>` |
+| 单价 | `math.floor(一口价 / 数量)` |
+| 归并 | 同物品键同单价累加数量（`AddAuction`） |
 | 批量 | 每帧 250 条，避免卡；拍卖行关闭则本次作废 |
 | 冷却 | 官方全量扫描 15 分钟一次（用 `lastReplicate` 判断） |
-| 命令 | `/cnscan scan` / `status` / `clear` |
+| 命令 | `/cnscan scan` / `status` / `clear` / **`verify`**（与官方落盘的 fullScan 逐项比对） |
 | 留存量 | 最多 30 条扫描（`MAX_SCANS`） |
 | 服务器键 | `GetRealmLabel().."-"..UnitFactionGroup('player')`，如 `Roleplay PvP-Alliance` |
 | 区域键 | `'Forever-'..GetCVar('Portal')`，如 `Forever-CN` |
@@ -79,7 +79,7 @@
 一条扫描记录最终是一行字符串（字段用 `#` 分隔，物品之间用 `;`）：
 
 ```
-1796837326#Roleplay PvP-Alliance#Forever-CN#i:2770=299x12,300x57,305x3;i:14484=246100x2
+1796837326#Roleplay PvP-Alliance#Forever-CN#i:2770=299x12,300x57,305x3;i:14484=246100x2;i:7470::1:12720=15588
 ```
 
 | 段 | 含义 |
@@ -90,6 +90,7 @@
 | 其余 | `物品=单价[x数量],单价…;物品=…`，单价单位是铜币 |
 
 > 用 `#` / `;` 分隔是因为游戏写存档会把 `|` 转义成 `||`。
+> 物品键里可能带 `:`（`i:7470::1:12720`），但不会出现 `# ; , =`，所以不影响分隔。
 
 ## 3. 阶段 2：写存档（游戏客户端）
 
@@ -134,11 +135,26 @@
 |---|---|
 | 鉴权 | Key 无效 → 403；未配置 Key → 503；`uploader` 记录 **Key 的 sha256 前 16 位**，不存原文 |
 | 校验 | `realmKey/regionKey` 匹配 `^[\p{L}\p{N} _.\-]{1,64}$`；`scannedAt` 不得早于 90 天前、不得比服务器时间晚 1 小时以上 |
-| 去重 | 唯一键 `(realm_key, scanned_at, uploader)` → 重复返回 `duplicate` |
-| 单次聚合 | [market.js:summarize()](src/aggregate/market.js)：`minBuyout` = 最便宜档；`numAuctions` = 总数；`marketValue` = 最便宜 15% 数量的**加权均价**，剔除超均值 1.5σ 的离群价 |
+| 去重 | 唯一键 `(realm_key, scanned_at, uploader)` → 重复返回 `duplicate`；另外**同一次快照**也判重：同一上传者 + 同服同区 + 内容逐行完全一致 + 时间相差 ≤300 秒（插件自己扫一遍、又把官方 fullScan 导入上传时会出现两条） |
+| 单次聚合 | 先按**基础物品折叠**（`i:123::1:12720` → `i:123`，`p:2118:25:3` → `p:2118`，等级键 `i:123::i456` 保持），再 [market.js:summarize()](src/aggregate/market.js)：`minBuyout` = 最便宜档；`numAuctions` = 总数；`marketValue` = 最便宜 15% 数量的**加权均价**，剔除超均值 1.5σ 的离群价 |
 | 入库 | `scan_items(scan_id, item_string, min_buyout, num_auctions, market_value)`；保留 90 天，每小时清理一次 |
 
 > 单次聚合发生在**入库时**，所以修改 `market.js` 的算法只影响之后新入库的扫描。
+
+### 历史数据：把变体键折叠到基础键
+
+折叠逻辑只对新上传的扫描生效。库里已有的变体行（例如折叠补丁上线前上传的官方 fullScan）用 [tools/fold-variant-keys.js](tools/fold-variant-keys.js) 一次性处理：
+
+```bash
+node tools/fold-variant-keys.js --db data/tsm-cn.db            # dry-run，只打印每个扫描会合并/删除多少行
+node tools/fold-variant-keys.js --db data/tsm-cn.db --apply    # 先自动备份 <db>.bak-<时间戳>，再写库
+```
+
+合并规则：同一扫描里同基础键的多行 → `minBuyout` 取最小、`numAuctions` 求和、`marketValue` 按 `numAuctions` 加权平均（原始价格点已在上传时汇总，这是等价近似），并同步修正 `scans.item_count`。
+
+TSM 侧查价是「先 `itemString`（等级键），再回退 `baseItemString`」（[AuctionDB.lua:207-227](../addon/TradeSkillMaster/LibTSMService/Source/AuctionDB/AuctionDB.lua:207)），所以只保留基础键不会导致变体物品查不到价，反而让基础键统计到该物品**全部**拍卖。
+
+官方 fullScan 与我们旧版记录的完整差异对照、以及改造清单：[OFFICIAL_FULLSCAN_VS_OURS.md](OFFICIAL_FULLSCAN_VS_OURS.md)。
 
 ## 6. 阶段 5：跨扫描 / 跨服聚合（aggregate.js）
 
