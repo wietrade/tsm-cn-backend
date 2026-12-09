@@ -5,7 +5,7 @@
   "main": "src/server.js",
   "scripts": {
     "start": "node --env-file-if-exists=.env --no-warnings src/server.js",
-    "test": "node --no-warnings test/appdata.test.js && node --no-warnings test/market.test.js && node --no-warnings test/db.test.js && node --no-warnings test/aggregate.test.js && node --no-warnings test/app.test.js"
+    "test": "node --no-warnings test/appdata.test.js && node --no-warnings test/market.test.js && node --no-warnings test/db.test.js && node --no-warnings test/aggregate.test.js && node --no-warnings test/addons.test.js && node --no-warnings test/app.test.js"
   },
   "keywords": [
     "tsm",

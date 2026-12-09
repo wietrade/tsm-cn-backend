@@ -4,13 +4,18 @@
 //   GET  /api/v1/status          统计信息
 //   POST /api/v1/auction-scan    上传一次扫描(需要 API Key)
 //   GET  /api/v1/appdata         下载聚合后的 AppData.lua(需要 API Key)
+//   GET  /api/v1/addons/manifest 插件清单(无需认证)：最新版本 + 下载地址
+//   GET  /addons/<file>          插件压缩包下载(无需认证)
 const crypto = require('crypto');
+const fs = require('fs');
 const { insertScan, ValidationError } = require('./db');
 const { buildSets } = require('./aggregate/aggregate');
 const { buildAppDataLua } = require('./appdata/builder');
+const { DEFAULT_MANIFEST_FILE, DEFAULT_ADDONS_DIR, createManifestReader, resolveAddonFile } = require('./addons');
 
 const MAX_BODY = 50 * 1024 * 1024;
 const KEY_RE = /^[\p{L}\p{N} _.\-]{1,64}$/u;
+const PUBLIC_BASE_URL = (process.env.PUBLIC_BASE_URL || 'https://api-tsmcn.nowhub.org').replace(/\/+$/, '');
 
 class HttpError extends Error {
   constructor(status, code, message) {
@@ -58,10 +63,15 @@ function readBody(req, limit) {
  * @param {string[]} opt.apiKeys  允许的 API Key；为空时上传和下载都返回 503
  * @param {() => number} [opt.now]
  * @param {(level:string, msg:string) => void} [opt.log]
+ * @param {string} [opt.manifestFile] 插件清单 JSON 路径，默认 backend/data/addons.json
+ * @param {string} [opt.addonsDir]    插件压缩包目录，默认 backend/data/addons
+ * @param {string} [opt.downloadBase] 压缩包下载地址前缀，默认 PUBLIC_BASE_URL
  * @returns {(req, res) => void} 可直接交给 http.createServer
  */
-function createApp({ db, apiKeys = [], maxBody = MAX_BODY, now = () => Math.floor(Date.now() / 1000), log = () => {} }) {
+function createApp({ db, apiKeys = [], maxBody = MAX_BODY, now = () => Math.floor(Date.now() / 1000), log = () => {},
+  manifestFile = DEFAULT_MANIFEST_FILE, addonsDir = DEFAULT_ADDONS_DIR, downloadBase = `${PUBLIC_BASE_URL}/addons` }) {
   const keyDigests = new Set(apiKeys.filter(Boolean).map(sha256));
+  const readManifest = createManifestReader({ file: manifestFile, downloadBase, log });
 
   // 返回上传者标识: API Key 哈希的前 16 位，不暴露 Key 本身
   function authenticate(req) {
@@ -130,6 +140,39 @@ function createApp({ db, apiKeys = [], maxBody = MAX_BODY, now = () => Math.floo
     });
   }
 
+  function handleManifest(res) {
+    const body = JSON.stringify({ status: 'success', ...readManifest() });
+    res.writeHead(200, {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Content-Length': Buffer.byteLength(body),
+      'Cache-Control': 'no-cache',
+    });
+    res.end(body);
+  }
+
+  function handleAddonDownload(req, res, url) {
+    const name = decodeURIComponent(url.pathname.slice('/addons/'.length));
+    const file = resolveAddonFile(addonsDir, name);
+    if (!file) throw new HttpError(400, 'INVALID_FILE', '文件名不合法');
+    let stat;
+    try {
+      stat = fs.statSync(file);
+    } catch {
+      throw new HttpError(404, 'NOT_FOUND', '文件不存在');
+    }
+    if (!stat.isFile()) throw new HttpError(404, 'NOT_FOUND', '文件不存在');
+    res.writeHead(200, {
+      'Content-Type': 'application/octet-stream',
+      'Content-Length': stat.size,
+      'Content-Disposition': `attachment; filename="${name}"`,
+      'Cache-Control': 'public, max-age=300',
+    });
+    if (req.method === 'HEAD') return res.end();
+    const stream = fs.createReadStream(file);
+    stream.on('error', () => res.destroy());
+    return stream.pipe(res);
+  }
+
   return async function app(req, res) {
     try {
       const url = new URL(req.url, 'http://localhost');
@@ -138,6 +181,8 @@ function createApp({ db, apiKeys = [], maxBody = MAX_BODY, now = () => Math.floo
       if (route === 'GET /api/v1/status') return handleStatus(res);
       if (route === 'POST /api/v1/auction-scan') return await handleUpload(req, res);
       if (route === 'GET /api/v1/appdata') return handleAppData(req, res, url);
+      if (route === 'GET /api/v1/addons/manifest') return handleManifest(res);
+      if ((req.method === 'GET' || req.method === 'HEAD') && url.pathname.startsWith('/addons/')) return handleAddonDownload(req, res, url);
       throw new HttpError(404, 'NOT_FOUND', '接口不存在');
     } catch (err) {
       if (err instanceof HttpError) {

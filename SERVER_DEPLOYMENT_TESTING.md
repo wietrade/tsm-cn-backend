@@ -739,5 +739,37 @@ node src/server.js &
 
 ---
 
+## 📦 插件清单与下载（客户端"检测插件/是否需更新"用）
+
+服务端提供两个**无需认证**的接口：
+
+| 接口 | 说明 |
+|------|------|
+| `GET /api/v1/addons/manifest` | 插件清单（最新版本 + 下载地址 + sha256） |
+| `GET /addons/<file>` | 下载清单里引用的压缩包 |
+
+清单文件：`backend/data/addons.json`（改完下次请求即生效，**不用重启服务**），压缩包放在 `backend/data/addons/`。
+
+```json
+{
+  "updatedAt": "2026-12-09T10:20:46Z",
+  "addons": [
+    {
+      "id": "TSM_CNScan", "title": "TSM CN Scan", "required": true,
+      "latest": "2.1.0", "minSupported": "2.0.0",
+      "files": [{ "version": "2.1.0", "file": "TSM_CNScan-2.1.0.zip", "sha256": "…", "size": 4299 }]
+    },
+    { "id": "TradeSkillMaster", "title": "TradeSkillMaster", "required": true, "latest": "4.15.12", "files": [] }
+  ]
+}
+```
+
+- `files[].file` 只写文件名，服务端自动拼成 `https://api-tsmcn.nowhub.org/addons/<file>`；也可直接写完整 `url`
+- `latest` 为 `null` 表示只检测是否安装、不比较版本（第三方插件不提供下载时用）
+- 发布新版本流程：打包 `TSM_CNScan-<版本>.zip`（压缩包内顶层目录必须是 `TSM_CNScan/`）→ 上传到 `backend/data/addons/` → 改 `data/addons.json` 的 `latest` 与 `files`
+- 客户端优先读服务器清单，取不到时用内置兜底列表（只判断是否安装）
+
+---
+
 **TSM CN 服务端 - 完整的部署与测试指南** ✅
 

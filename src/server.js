@@ -4,6 +4,7 @@
 //   HOST      监听地址，默认 127.0.0.1(只允许本机访问；放在反向代理后面或需要对外时再改成 0.0.0.0)
 //   DB_FILE   SQLite 文件，默认 backend/data/tsm-cn.db
 //   API_KEYS  允许的 API Key，多个用英文逗号分隔；不配置时上传和下载都会返回 503
+//   PUBLIC_BASE_URL  对外访问地址(默认 https://api-tsmcn.nowhub.org)，用于拼接插件下载地址
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
