@@ -40,10 +40,10 @@ const out = buildAppDataLua({
   },
 });
 const lines = out.trimEnd().split('\n');
-assert.strictEqual(lines.length, 7);
-assert.strictEqual(lines[6], 'select(2, ...).LoadData("APP_INFO","Global",[[return {version="1.0.16",lastSync=1796736629,message={id=0,msg=""},news={}}]]) --<APP_INFO,Global,1796736629>');
-assert.strictEqual(lines[5], 'select(2, ...).LoadData("AUCTIONDB_COMMODITY_HISTORICAL","Forever-TW",[[return {downloadTime=1796661071,fields={"itemString","historical"},data={}}]]) --<AUCTIONDB_COMMODITY_HISTORICAL,Forever-TW,1796661071>');
-assert.ok(lines[2].includes('data={{25,34},{38,5RG},{44,G0M8}}'), '物品行格式');
+assert.strictEqual(lines.length, 9);
+assert.strictEqual(lines[8], 'select(2, ...).LoadData("APP_INFO","Global",[[return {version="1.0.16",lastSync=1796736629,message={id=0,msg=""},news={}}]]) --<APP_INFO,Global,1796736629>');
+assert.strictEqual(lines[2], 'select(2, ...).LoadData("AUCTIONDB_COMMODITY_HISTORICAL","Forever-TW",[[return {downloadTime=1796661071,fields={"itemString","historical"},data={}}]]) --<AUCTIONDB_COMMODITY_HISTORICAL,Forever-TW,1796661071>');
+assert.ok(lines[5].includes('data={{25,34},{38,5RG},{44,G0M8}}'), '非商品物品行格式');
 
 // 5. 每一行都能被解析
 const lineRe = /^select\(2, \.\.\.\)\.LoadData\("([A-Z_]+)","([^"]+)",\[\[(.*)\]\]\) --<([^>]*)>$/;

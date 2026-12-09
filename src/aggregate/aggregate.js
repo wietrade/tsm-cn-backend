@@ -131,13 +131,18 @@ function buildSets(db, { realmKey, regionKey, now = Math.floor(Date.now() / 1000
 
   const realmTime = realm.latestScan || undefined;
   const regionTime = region.latestScan || undefined;
+  // 说明：我们的扫描来自一次全量快照（C_AuctionHouse.ReplicateItems），
+  // 无法区分「商品 / 非商品」，所以同一份数据同时写入两个库：
+  // 商品库用区域键（TSM 的商品数据是区域级），非商品库用服务器键。
   return {
+    AUCTIONDB_COMMODITY_DATA: { downloadTime: regionTime, rows: data },
+    AUCTIONDB_COMMODITY_SCAN_STAT: { downloadTime: regionTime, rows: stat },
+    AUCTIONDB_COMMODITY_HISTORICAL: { downloadTime: regionTime, rows: histRows },
     AUCTIONDB_NON_COMMODITY_DATA: { downloadTime: realmTime, rows: data },
     AUCTIONDB_NON_COMMODITY_SCAN_STAT: { downloadTime: realmTime, rows: stat },
     AUCTIONDB_NON_COMMODITY_HISTORICAL: { downloadTime: realmTime, rows: histRows },
     AUCTIONDB_REGION_STAT: { downloadTime: regionTime, rows: regionStat },
     AUCTIONDB_REGION_HISTORICAL: { downloadTime: regionTime, rows: regionHist },
-    AUCTIONDB_COMMODITY_HISTORICAL: { downloadTime: regionTime, rows: [] },
   };
 }
 

@@ -37,7 +37,8 @@ assert.deepStrictEqual(sets.AUCTIONDB_NON_COMMODITY_HISTORICAL.rows, [[25, 150],
 // 区域: 物品 25 取 R1(150) 和 R2(300) 的中位数 225；物品 36 只有 R1 -> 500；其他区域的 9999 不参与
 assert.deepStrictEqual(sets.AUCTIONDB_REGION_STAT.rows, [[25, 225], [36, 500]]);
 assert.deepStrictEqual(sets.AUCTIONDB_REGION_HISTORICAL.rows, [[25, 225], [36, 500]]);
-assert.deepStrictEqual(sets.AUCTIONDB_COMMODITY_HISTORICAL.rows, []);
+assert.deepStrictEqual(sets.AUCTIONDB_COMMODITY_DATA.rows, [[25, 150, 2, 175]]);
+assert.deepStrictEqual(sets.AUCTIONDB_COMMODITY_HISTORICAL.rows, [[25, 150], [36, 500]]);
 // 时间取该范围内最近一次扫描
 assert.strictEqual(sets.AUCTIONDB_NON_COMMODITY_DATA.downloadTime, NOW - 3600);
 assert.strictEqual(sets.AUCTIONDB_REGION_STAT.downloadTime, NOW - 1000);
@@ -45,6 +46,7 @@ assert.strictEqual(sets.AUCTIONDB_REGION_STAT.downloadTime, NOW - 1000);
 // 没有数据的服务器: 各表为空，downloadTime 不给
 const empty = buildSets(db, { realmKey: 'Nobody-Horde', regionKey: 'Forever-ZZ', now: NOW });
 assert.deepStrictEqual(empty.AUCTIONDB_NON_COMMODITY_DATA, { downloadTime: undefined, rows: [] });
+assert.deepStrictEqual(empty.AUCTIONDB_COMMODITY_DATA.rows, []);
 
 // 超过 60 天的扫描不参与统计
 const db2 = openDb();
@@ -54,7 +56,7 @@ assert.deepStrictEqual(buildSets(db2, { realmKey: 'R1-Alliance', regionKey: 'For
 // 端到端: 生成 AppData.lua 再解码，数值一致
 const lua = buildAppDataLua({ realmKey: 'R1-Alliance', regionKey: 'Forever-TW', lastSync: NOW, sets });
 const lines = lua.trimEnd().split('\n');
-assert.strictEqual(lines.length, 7);
+assert.strictEqual(lines.length, 9);
 const re = /^select\(2, \.\.\.\)\.LoadData\("([A-Z_]+)","([^"]+)",\[\[(.*)\]\]\) --<([^>]*)>$/;
 const byTag = {};
 for (const line of lines) {
