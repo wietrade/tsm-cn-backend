@@ -1,0 +1,15 @@
+{
+  "name": "appdata-verify",
+  "private": true,
+  "version": "1.0.0",
+  "description": "用 TSM 自身的 Lua 代码验证 AppData.lua 是否可被正确读取",
+  "bin": {
+    "appdata-verify": "./verify.js"
+  },
+  "scripts": {
+    "verify": "node verify.js"
+  },
+  "dependencies": {
+    "fengari": "^0.1.4"
+  }
+}
