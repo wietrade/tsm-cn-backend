@@ -769,7 +769,7 @@ node src/server.js &
 - `files[].file` 只写文件名，服务端自动拼成 `https://api-tsmcn.nowhub.org/addons/<file>`；也可直接写完整 `url`
 - `latest` 为 `null` 表示只检测是否安装、不比较版本（第三方插件不提供下载时用）
 - 发布新版本流程：打包 `TSM_CNScan-<版本>.zip`（压缩包内顶层目录必须是 `TSM_CNScan/`）→ 上传到 `backend/data/addons/` → 改 `data/addons.json` 的 `latest` 与 `files`
-- 客户端优先读插件仓库 Pages（`https://www1.nowhub.org/addons.json`），其次 github.io，最后才用本接口兜底；都取不到时用内置列表（只判断是否安装）
+- 客户端清单地址有三处兜底：`https://www1.nowhub.org/addons.json` → `https://wietrade.github.io/tsm-cn-addon/addons.json` → 本接口。**插件仓库已于 2026-12-10 转为 private，前两个 Pages 地址已 404，实际走本接口**；都取不到时用内置列表（只判断是否安装）
 
 ---
 
