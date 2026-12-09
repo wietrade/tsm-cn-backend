@@ -767,7 +767,25 @@ node src/server.js &
 - `files[].file` 只写文件名，服务端自动拼成 `https://api-tsmcn.nowhub.org/addons/<file>`；也可直接写完整 `url`
 - `latest` 为 `null` 表示只检测是否安装、不比较版本（第三方插件不提供下载时用）
 - 发布新版本流程：打包 `TSM_CNScan-<版本>.zip`（压缩包内顶层目录必须是 `TSM_CNScan/`）→ 上传到 `backend/data/addons/` → 改 `data/addons.json` 的 `latest` 与 `files`
-- 客户端优先读服务器清单，取不到时用内置兜底列表（只判断是否安装）
+- 客户端优先读插件仓库 Pages（`https://www1.nowhub.org/addons.json`），其次 github.io，最后才用本接口兜底；都取不到时用内置列表（只判断是否安装）
+
+---
+
+## 🔄 程序更新清单（客户端自动更新用）
+
+| 接口 | 说明 |
+|------|------|
+| `GET /api/v1/app/update` | 程序更新清单（无需认证），内容与 GitHub Pages 的 `update.json` 同结构 |
+
+- 文件：`backend/data/app-update.json`（改完下次请求即生效，无需重启）
+- 客户端优先读 `https://www3.nowhub.org/update.json`，其次 github.io，最后才用本接口兜底
+- 结构与字段说明见 `app/BUILD_GUIDE.md` 的「发布一个版本」
+
+```bash
+# 更新后同步到服务器
+scp backend/data/app-update.json root@43.165.167.132:/www/wwwroot/tsm-cn-server/backend/data/
+curl https://api-tsmcn.nowhub.org/api/v1/app/update
+```
 
 ---
 
