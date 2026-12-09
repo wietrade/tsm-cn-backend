@@ -75,13 +75,12 @@ const scanBody = () => ({
     assert.ok(r.headers.get('content-type').startsWith('text/plain'));
     const lua = await r.text();
     const lines = lua.trimEnd().split('\n');
-    assert.strictEqual(lines.length, 9);
+    assert.strictEqual(lines.length, 7);
     const dataLine = lines.find((l) => l.includes('"AUCTIONDB_NON_COMMODITY_DATA","R1-Alliance"'));
     assert.ok(dataLine, '缺少 NON_COMMODITY_DATA 行');
     assert.ok(dataLine.includes('data={{25,34,5,34},{36,FK,1,FK}}'), dataLine);
     assert.ok(lines.some((l) => l.includes('"AUCTIONDB_REGION_STAT","Forever-TW"')));
-    assert.ok(lines[8].includes('lastSync=' + NOW));
-    assert.ok(lines.some((l) => l.includes('"AUCTIONDB_COMMODITY_DATA","Forever-TW"')), '缺少 COMMODITY_DATA 行');
+    assert.ok(lines[6].includes('lastSync=' + NOW));
     // 查询参数不合法
     r = await fetch(base + '/api/v1/appdata?realm=a;b&region=Forever-TW', { headers: { Authorization: 'Bearer secret-key-1' } });
     assert.strictEqual(r.status, 400);

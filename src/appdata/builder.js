@@ -7,16 +7,15 @@ const { buildPayload } = require('./encoder');
 // 每个标签的作用范围和字段，字段名来自 TSM 自带的 AppData.lua 样本
 // scope=realm 用服务器键(如 PvP-Alliance)，scope=region 用区域键(如 Forever-TW)
 const TAG_DEFS = [
-  // 商品（可堆叠：草药/矿石/布料等）在 TSM 里是区域级数据
-  { tag: 'AUCTIONDB_COMMODITY_DATA', scope: 'region', fields: ['minBuyout', 'numAuctions', 'marketValueRecent'] },
-  { tag: 'AUCTIONDB_COMMODITY_SCAN_STAT', scope: 'region', fields: ['marketValue'] },
-  { tag: 'AUCTIONDB_COMMODITY_HISTORICAL', scope: 'region', fields: ['historical'] },
-  // 非商品（装备/消耗品等）是服务器级数据
-  { tag: 'AUCTIONDB_NON_COMMODITY_DATA', scope: 'realm', fields: ['minBuyout', 'numAuctions', 'marketValueRecent'] },
-  { tag: 'AUCTIONDB_NON_COMMODITY_SCAN_STAT', scope: 'realm', fields: ['marketValue'] },
-  { tag: 'AUCTIONDB_NON_COMMODITY_HISTORICAL', scope: 'realm', fields: ['historical'] },
-  { tag: 'AUCTIONDB_REGION_STAT', scope: 'region', fields: ['regionMarketValue'] },
+  // 与 TSM 官方 AppData.lua 样本保持一致的 7 个标签（顺序也一致）
+  // 注意：商品(COMMODITY_DATA/SCAN_STAT)不能和非商品写同一批物品，
+  // AuctionDB.LoadRegionRealmAppData 会把商品数据并进 realmData，遇到重复物品会 error()
   { tag: 'AUCTIONDB_REGION_HISTORICAL', scope: 'region', fields: ['regionHistorical'] },
+  { tag: 'AUCTIONDB_REGION_STAT', scope: 'region', fields: ['regionMarketValue'] },
+  { tag: 'AUCTIONDB_COMMODITY_HISTORICAL', scope: 'region', fields: ['historical'] },
+  { tag: 'AUCTIONDB_NON_COMMODITY_HISTORICAL', scope: 'realm', fields: ['historical'] },
+  { tag: 'AUCTIONDB_NON_COMMODITY_SCAN_STAT', scope: 'realm', fields: ['marketValue'] },
+  { tag: 'AUCTIONDB_NON_COMMODITY_DATA', scope: 'realm', fields: ['minBuyout', 'numAuctions', 'marketValueRecent'] },
 ];
 
 function loadLine(tag, key, payload, stamp) {
