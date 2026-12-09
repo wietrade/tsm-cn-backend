@@ -5,13 +5,17 @@
 //   POST /api/v1/auction-scan    上传一次扫描(需要 API Key)
 //   GET  /api/v1/appdata         下载聚合后的 AppData.lua(需要 API Key)
 //   GET  /api/v1/addons/manifest 插件清单(无需认证)：最新版本 + 下载地址
+//   GET  /api/v1/app/update      程序更新清单(无需认证)：与 GitHub Pages 上的 update.json 同结构
 //   GET  /addons/<file>          插件压缩包下载(无需认证)
 const crypto = require('crypto');
 const fs = require('fs');
+const path = require('path');
 const { insertScan, ValidationError } = require('./db');
 const { buildSets } = require('./aggregate/aggregate');
 const { buildAppDataLua } = require('./appdata/builder');
 const { DEFAULT_MANIFEST_FILE, DEFAULT_ADDONS_DIR, createManifestReader, resolveAddonFile } = require('./addons');
+
+const DEFAULT_APP_UPDATE_FILE = path.join(__dirname, '..', 'data', 'app-update.json');
 
 const MAX_BODY = 50 * 1024 * 1024;
 const KEY_RE = /^[\p{L}\p{N} _.\-]{1,64}$/u;
@@ -69,7 +73,8 @@ function readBody(req, limit) {
  * @returns {(req, res) => void} 可直接交给 http.createServer
  */
 function createApp({ db, apiKeys = [], maxBody = MAX_BODY, now = () => Math.floor(Date.now() / 1000), log = () => {},
-  manifestFile = DEFAULT_MANIFEST_FILE, addonsDir = DEFAULT_ADDONS_DIR, downloadBase = `${PUBLIC_BASE_URL}/addons` }) {
+  manifestFile = DEFAULT_MANIFEST_FILE, addonsDir = DEFAULT_ADDONS_DIR, downloadBase = `${PUBLIC_BASE_URL}/addons`,
+  appUpdateFile = DEFAULT_APP_UPDATE_FILE }) {
   const keyDigests = new Set(apiKeys.filter(Boolean).map(sha256));
   const readManifest = createManifestReader({ file: manifestFile, downloadBase, log });
 
@@ -140,6 +145,21 @@ function createApp({ db, apiKeys = [], maxBody = MAX_BODY, now = () => Math.floo
     });
   }
 
+  function handleAppUpdate(res) {
+    let text;
+    try {
+      text = fs.readFileSync(appUpdateFile, 'utf8');
+    } catch {
+      throw new HttpError(404, 'NO_MANIFEST', '服务器未配置程序更新清单');
+    }
+    res.writeHead(200, {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Content-Length': Buffer.byteLength(text),
+      'Cache-Control': 'no-cache',
+    });
+    res.end(text);
+  }
+
   function handleManifest(res) {
     const body = JSON.stringify({ status: 'success', ...readManifest() });
     res.writeHead(200, {
@@ -182,6 +202,7 @@ function createApp({ db, apiKeys = [], maxBody = MAX_BODY, now = () => Math.floo
       if (route === 'POST /api/v1/auction-scan') return await handleUpload(req, res);
       if (route === 'GET /api/v1/appdata') return handleAppData(req, res, url);
       if (route === 'GET /api/v1/addons/manifest') return handleManifest(res);
+      if (route === 'GET /api/v1/app/update') return handleAppUpdate(res);
       if ((req.method === 'GET' || req.method === 'HEAD') && url.pathname.startsWith('/addons/')) return handleAddonDownload(req, res, url);
       throw new HttpError(404, 'NOT_FOUND', '接口不存在');
     } catch (err) {

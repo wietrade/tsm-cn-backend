@@ -75,6 +75,26 @@ async function start(opt) {
     }
   }
 
+  // 4. 程序更新清单接口
+  {
+    const updateFile = path.join(tmp, 'app-update.json');
+    fs.writeFileSync(updateFile, JSON.stringify({ latest: '9.9.9', notes: 'n' }));
+    const { server, base } = await start({ addonsDir, appUpdateFile: updateFile });
+    try {
+      const r = await fetch(base + '/api/v1/app/update');
+      assert.strictEqual(r.status, 200);
+      assert.strictEqual((await r.json()).latest, '9.9.9');
+    } finally {
+      server.close();
+    }
+    const missing = await start({ addonsDir, appUpdateFile: path.join(tmp, 'nope-update.json') });
+    try {
+      assert.strictEqual(await (await fetch(missing.base + '/api/v1/app/update')).status, 404);
+    } finally {
+      missing.server.close();
+    }
+  }
+
   fs.rmSync(tmp, { recursive: true, force: true });
   console.log('addons.test.js 全部通过');
 })().catch((err) => {
