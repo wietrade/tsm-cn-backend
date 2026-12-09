@@ -6,6 +6,8 @@
 
 ---
 
+> 相关文档：数据全流程（扫描 → 上传 → 聚合 → 下载 → TSM 读取）见 [DATA_PIPELINE.md](DATA_PIPELINE.md)；AppData 格式与踩坑见 [APPDATA_FORMAT.md](APPDATA_FORMAT.md)。
+
 ## 📋 目录
 
 1. [本地开发](#本地开发)

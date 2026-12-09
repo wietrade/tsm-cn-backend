@@ -8,6 +8,9 @@
 - `addon/TradeSkillMaster/LibTSMService/Source/AuctionDB/AuctionDB.lua`（解析/解码/入库）
 - `addon/TradeSkillMaster_AppHelper/AppData.lua`（**TSM 官方生成的样本，最权威的参考**）
 
+> 端到端的完整链路（扫描 → 上传 → 聚合 → 下载 → TSM 读取）见 [DATA_PIPELINE.md](DATA_PIPELINE.md)；
+> 本文只讲最后一环：**文件长什么样、TSM 怎么读**。
+
 ---
 
 ## 1. 整体链路
