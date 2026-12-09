@@ -164,6 +164,9 @@
 | 编码 | [encoder.js](src/appdata/encoder.js) | 数值转 32 进制，>6 字符按 `低 6 位 + 高位 × 2^30` 拆分 |
 | 路由 | [app.js:123-132](src/app.js) | `lastSync = now()`（每次请求都是新时间），拼好后直接返回文本，不落盘、不缓存 |
 
+**每行在 TSM 里到底起什么作用**（对应哪个价格源、工具提示哪一行、为空的后果）见
+[APPDATA_FORMAT.md 2.2 节](APPDATA_FORMAT.md#22-我们文件里这-7-行各自的作用)。
+
 realm 键 = 请求参数 `realm`，region 键 = 请求参数 `region`，两者由桌面端从扫描记录里带过来。
 
 ## 8. 阶段 7：下载、覆盖与 TSM 读取

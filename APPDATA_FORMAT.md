@@ -38,6 +38,8 @@ AppHelper.lua  TSM_APPHELPER_LOAD_DATA (108 行)
 
 ## 2. 标签清单与作用域
 
+### 2.1 全部标签与字段（含我们没用的）
+
 | 标签 | 作用域 | 字段 | 备注 |
 |---|---|---|---|
 | `AUCTIONDB_REGION_HISTORICAL` | 区域 | `itemString, regionHistorical` | 区域历史价 |
@@ -64,6 +66,44 @@ AUCTIONDB_NON_COMMODITY_DATA, APP_INFO
 - 区域级/商品标签用 **region 键** = `"Forever-"..GetCVar("Portal")`，例如 `Forever-CN`
 - 匹配逻辑：`AppHelper.private.IsCurrentRealm`（416 行，Forever 还额外兼容 `PvP-Alliance` 这种简写）与
   `appDataRegion`（183-211 行，按 `IsForever/IsRetail/IsClassic...` 拼前缀）
+
+### 2.2 我们文件里这 7 行各自的作用
+
+以 2026-12-10 生成的那份（302,221 字节）为例：第 1、2、4、5、6 行各 4629 个物品，第 3 行为空，第 7 行是元信息。
+
+| # | 标签 | 作用域键 | 字段 | TSM 里的消费点 | 我们写入 | 缺失 / 为空的后果 |
+|---|---|---|---|---|---|---|
+| 1 | `AUCTIONDB_REGION_HISTORICAL` | `Forever-CN` | `regionHistorical` | 价格源 `DBRegionHistorical`（工具提示「区域历史价」） | 区域内各服 `historical` 的中位数 | 「区域历史价」和 `DBRegionHistorical` 全空 |
+| 2 | `AUCTIONDB_REGION_STAT` | `Forever-CN` | `regionMarketValue` | `DBRegionMarketAvg`（工具提示「区域市场均价」+ 趋势箭头） | 区域内各服 `marketValue` 的中位数 | 「区域市场均价」整行消失 |
+| 3 | `AUCTIONDB_COMMODITY_HISTORICAL` | `Forever-CN` | `historical` | 零售服“全区商品”历史价；登录时**并入 realmData** | **空行**（`data={}`），与官方样本一致 | 无影响（我们也只写非商品数据）；但删行会让结构与官方样本不一致 |
+| 4 | `AUCTIONDB_NON_COMMODITY_HISTORICAL` | `Roleplay PvP-Alliance` | `historical` | `DBHistorical`（工具提示「历史价」），并给 `DBMarket` 提供趋势对比 | 60 天「每日均值」中位数 | 「历史价」消失、趋势箭头失效 |
+| 5 | `AUCTIONDB_NON_COMMODITY_SCAN_STAT` | `Roleplay PvP-Alliance` | `marketValue` | `DBMarket`（工具提示「市场价格」） | 14 天「每日均值」中位数 | 「市场价格」消失，制造成本/购物大面积失效 |
+| 6 | `AUCTIONDB_NON_COMMODITY_DATA` | `Roleplay PvP-Alliance` | `minBuyout, numAuctions, marketValueRecent` | `DBMinBuyout`（「最低一口价」）、`DBNumAuctions`（「N 个拍卖」）、`DBRecent`（「近期价」） | 48h 内最近一次扫描的买断价 / 挂单数 / 近 3 天中位数 | 「最低一口价」「N 个拍卖」消失 |
+| 7 | `APP_INFO` | `Global` | `version, lastSync, message, news` | 不参与计价：判定数据新旧（`lastSync` ≤ 1 小时）、公告弹窗 | `version="1.0.16"`、`lastSync=响应时间`、`message={id=0,msg=""}`、`news={}` | 整个 AppData 被判为「没数据」，弹「缺少桌面程序信息」 |
+
+**价格源与字段的对应**（`AuctionDBConfig.lua:38-50`，全部读 `realmData` / `regionData`）：
+
+| 价格源 | 字段 | 来自第几行 |
+|---|---|---|
+| `DBMarket` | `realmData.marketValue` | 5 |
+| `DBMinBuyout` | `realmData.minBuyout` | 6 |
+| `DBRecent` | `realmData.marketValueRecent` | 6 |
+| `DBHistorical` | `realmData.historical` | 4 |
+| `DBNumAuctions` | `realmData.numAuctions` | 6 |
+| `DBRegionMarketAvg` | `regionData.regionMarketValue` | 2 |
+| `DBRegionHistorical` | `regionData.regionHistorical` | 1 |
+| `DBAltMarket` / `DBAltMinBuyout` / … | `altRealmData.*` | 无（我们没有其它服务器数据） |
+
+工具提示的行（`LibTSMApp/Source/Tooltip/Internal/AuctionDB.lua:77-197`）：
+「最低一口价」→`DBMinBuyout`、「近期价」→`DBRecent`、「市场价格」→`DBMarket`（趋势用 `DBHistorical`）、
+「历史价」→`DBHistorical`、「区域市场均价」→`DBRegionMarketAvg`（趋势用 `DBRegionHistorical`）、
+「N 个拍卖（X 之前）」→`DBNumAuctions` + 数据时间（`GetAppDataUpdateTimes()` 取 `UPDATE_TIME_KEYS`
+里那几个标签 `downloadTime` 的最大值，`AuctionDB.lua:26-32`）。
+
+没写的三个标签：`AUCTIONDB_REGION_SALE`、`AUCTIONDB_COMMODITY_DATA`、`AUCTIONDB_COMMODITY_SCAN_STAT`
+——TSM 的白名单认识它们，但销售统计/商品市场在 Forever 没有数据来源（见踩坑 1 与第 4 节）。
+
+> 行尾的 `--<标签,键,时间>` 是注释，Lua 直接忽略，只用于排查。
 
 ## 3. payload 格式（一行里的 `[[...]]`）
 
@@ -220,3 +260,4 @@ if existing then
 |---|---|
 | 2026-12-09 | 初版；记录「商品/非商品不能重复写」踩坑（曾导致 TSM 会抛 Duplicate data，已回滚） |
 | 2026-12-09 | 增加第 4 节：用 TSM 源码原文（fengari）实测验证，附可复现工具 `tools/appdata-verify`；补坑 8/9（strsplit 多返回值、lastSync 1 小时） |
+| 2026-12-10 | 第 2 节拆为 2.1 全表 / **2.2 七行逐行作用**（对应价格源、工具提示行、为空的后果）；全链路见 [DATA_PIPELINE.md](DATA_PIPELINE.md) |
